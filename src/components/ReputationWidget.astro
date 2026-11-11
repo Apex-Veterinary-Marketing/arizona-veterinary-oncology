@@ -22,6 +22,18 @@ import GravityFormEmbed from "./GravityFormEmbed.astro";
 import { getSiteInfo } from "../lib/data/site";
 import { REVIEW_ICON_CLASSES, REVIEW_LABELS, type ReviewPlatformKey } from "../lib/icons/social";
 
+export interface Props {
+  /** true = render the widget as a card in the page flow instead of inside the
+   *  global modal (used by /how-did-we-do, the standalone link clients put in
+   *  their PIM software). BaseLayout's global modal copy stays as it is. */
+  inline?: boolean;
+}
+const { inline = false } = Astro.props;
+// One copy of the markup, two wrappers. Typed loosely because the union of a
+// plain <div> and Modal (which requires `id`) has no common prop type.
+const Wrapper: any = inline ? "div" : Modal;
+const wrapperProps = inline ? { class: "reputation-widget-card" } : { id: "reputation-widget" };
+
 const site = await getSiteInfo();
 const reviewLinks = (
   [
@@ -32,8 +44,8 @@ const reviewLinks = (
 );
 ---
 
-<Modal id="reputation-widget">
-  <div class="reputation-widget" data-reputation-widget>
+<Wrapper {...wrapperProps}>
+  <div class:list={["reputation-widget", inline && "reputation-widget--inline"]} data-reputation-widget>
     <img class="reputation-widget__mascot" data-rm-mascot="neutral" src="/images/reputation/mascot-neutral.png" alt="" />
     <img class="reputation-widget__mascot" data-rm-mascot="happy" src="/images/reputation/mascot-happy.png" alt="" hidden />
     <img class="reputation-widget__mascot" data-rm-mascot="sad" src="/images/reputation/mascot-sad.png" alt="" hidden />
@@ -81,7 +93,7 @@ const reviewLinks = (
     </div>
     </div>
   </div>
-</Modal>
+</Wrapper>
 
 <style>
   /* The mascot peeks over the dialog's top edge with its
@@ -111,6 +123,21 @@ const reviewLinks = (
     animation: motion-pop var(--motion-duration-slow) var(--motion-ease-out) both;
   }
   .reputation-widget__mascot[hidden] { display: none; }
+
+  /* Inline card: same white card + padding as Modal's dialog/body, so the
+     mascot geometry above (top: -7.5rem against a var(--space-lg) pad) lands
+     the paws on the card border exactly as it does in the modal. The page
+     around it must leave ~7.5rem above the card for the mascot's head. */
+  .reputation-widget-card {
+    position: relative;
+    max-width: min(100%, 40rem);
+    margin-inline: auto;
+    padding: var(--space-lg);
+    background: var(--white);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+  }
+  .reputation-widget--inline .reputation-widget__content { max-height: none; overflow: visible; }
   .reputation-widget__heading { margin-block-start: 0; text-transform: uppercase; font-size: 1.4rem; }
   .reputation-widget__tagline { color: var(--text-muted); }
 
@@ -156,7 +183,8 @@ const reviewLinks = (
 
     const reopener = e.target.closest('[data-modal-target="reputation-widget"]');
     if (reopener) {
-      const widget = document.querySelector("[data-reputation-widget]");
+      // The modal copy specifically — a page may also render an inline one.
+      const widget = document.querySelector("#reputation-widget [data-reputation-widget]");
       if (widget) showStage(widget, "prompt", "neutral");
       return;
     }
