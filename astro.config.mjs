@@ -60,6 +60,15 @@ const singleSitemap = {
 
 export default defineConfig({
   site: siteUrl,
+  // Old Webflow URLs that change or are retired: old URL -> where it lives now.
+  // Every page of the live site keeps its exact path in this rebuild; the only published
+  // Webflow URL with no page here is Webflow's own password utility page.
+  redirects: {
+    "/401": "/",
+    // links in the live page copy to the clinic's pre-Webflow site (dead on the live site too)
+    "/locations.cfm": "/locations/gilbert",
+    "/pet-cancer-treatments/pet-radiation-treatments.cfm": "/treatments/radiation",
+  },
   // sitemap() lists every route; singleSitemap turns that into /sitemap.xml,
   // which robots.txt (src/pages/robots.txt.ts) points to.
   integrations: [sitemap(), singleSitemap],

@@ -1,18 +1,9 @@
 ---
-import BaseLayout from "../layouts/BaseLayout.astro";
-import PageHeaderBanner from "../components/PageHeaderBanner.astro";
-import GravityFormEmbed from "../components/GravityFormEmbed.astro";
-import LocationSection from "../components/LocationSection.astro";
+// Exact replica of /contact-us on www.arizonaveterinaryoncology.com: the live page's own markup
+// (src/ported/contact-us.html, made by scripts/make-static-pages.py). Styles: webflow.css + site.css.
+import PortedPage from "../components/PortedPage.astro";
+import html from "../ported/contact-us.html?raw";
 ---
 
-<BaseLayout title="Contact Us" description="Get in touch with our team.">
-  <PageHeaderBanner heading="Contact Us" />
-  <div class="page-section">
-    <GravityFormEmbed formId="contact" context="contact" heading="Send Us a Message" />
-  </div>
-  <LocationSection />
-</BaseLayout>
-
-<style>
-  .page-section { max-width: 40rem; margin-inline: auto; padding: var(--space-xl) var(--space-md); }
-</style>
+<PortedPage html={html} title={'Contact Arizona Veterinary Oncology for Assistance'} description={'Check Out Our Veterinary Career Opportunities In Gilbert, AZ! Join Our Pack & Use the Latest Technology and Techniques To Help Patients Every Day.'} wfPage="5fbd94946795bf6443848e56">
+</PortedPage>

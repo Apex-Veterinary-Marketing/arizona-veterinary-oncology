@@ -1,0 +1,14 @@
+---
+// Blog category: exact replica of /categories/<slug> on www.arizonaveterinaryoncology.com. The live
+// Webflow "Categories Template" page is empty (no header, content or footer), so this renders the
+// same empty page for every blog category.
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getAllBlogCategories } from "../../lib/data/blogCategories";
+
+export async function getStaticPaths() {
+  const categories = await getAllBlogCategories();
+  return categories.map((category) => ({ params: { slug: category.id } }));
+}
+---
+
+<BaseLayout title="Arizona Veterinary Oncology" titleTemplate="full" wfPage="5fa4451249546c4d3ff15af5" bare />

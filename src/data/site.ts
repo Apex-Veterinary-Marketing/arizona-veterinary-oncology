@@ -56,6 +56,8 @@ export interface SiteInfo {
   footerAbout?: string; // ~160-char practice blurb, Footer's About Us column
   cityState?: string; // "[CITY, ST]" display string
   googleWidgetId?: string;
+  gtmId?: string; // Google Tag Manager container id (rendered by GoogleTagManager.astro); from the live site's head custom code
+  metaPixelId?: string; // Meta (Facebook) Pixel id, from the live site's head custom code
   // UserWay accessibility-widget account id. Optional override only — leave
   // unset to use the agency's own company-wide account (E6izlREqK3, baked
   // into AccessibilityWidget.astro as the default); set this only if a
@@ -76,36 +78,34 @@ export interface SiteInfo {
   businessSchemaType?: string | string[];
 }
 
-// Placeholder example data — replace during client intake. Kept non-empty
-// so components/pages have something real to render while the skeleton is
-// being built and reviewed.
+// Practice details from the live site (www.arizonaveterinaryoncology.com): the Webflow site has no
+// Practice Information collection, so these come from its header/footer/contact block and head code.
+// Raw sources: client-docs/intake.json, client-docs/webflow/*.json (gitignored).
 export const siteInfo: SiteInfo = {
-  practiceName: "[Practice Name]",
-  phoneNumber: "(000) 000-0000",
-  email: "hello@example.com",
-  address: "123 Main St",
-  addressLine2: "[City, ST 00000]",
-  bookingUrl: "/appointment-request",
-  bookingLabel: "Book Now",
-  cityState: "[City, ST]",
-  hours: "<p>Mon&ndash;Fri: 8am&ndash;6pm<br>Sat: 9am&ndash;1pm<br>Sun: Closed</p>",
-  // Exactly 160 characters — replace during client intake with real copy.
-  footerAbout:
-    "[Practice Name] provides compassionate, high-quality veterinary care for dogs, cats, and other companion animals throughout [City, ST] and the surrounding area.",
-  // Example values — replace during client intake. Kept non-empty (same
-  // reasoning as the other placeholder fields above) so ReputationWidget's
-  // "leave a public review" stage actually has links to render instead of
-  // silently filtering all three out.
-  googleReviewsLink: "https://g.page/r/example/review",
-  facebookReviewsLink: "https://www.facebook.com/example/reviews",
-  yelpReviewLink: "https://www.yelp.com/biz/example",
-  googleRating: 4.8, // example value — matches the real V2 export's placeholder rating
-  googleReviewCount: 120, // example value only, not sourced from anywhere real
-  url: "https://example.com", // REPLACE with the real domain before launch — see the field comment above
-  // Placeholder mark + wordmark (scripts/generate-logo-placeholders.mjs) —
-  // proves Header's crossfade renders end-to-end. REPLACE both with the
-  // client's real logo files before launch (same public/ paths, or update
-  // these to point at new ones).
-  logoWhite: "/logo-white.svg",
-  logoColor: "/logo-color.svg",
+  practiceName: "Arizona Veterinary Oncology",
+  // Visible number; every tel: link dials callTrackingNumber (the number the live site's call links dial).
+  phoneNumber: "(480) 327-6690",
+  callTrackingNumber: "+19285994331",
+  email: "PetCure.AVOGilbert@ThrivePet.com",
+  address: "86 West Juniper Avenue, Suite 5",
+  addressLine2: "Gilbert, AZ 85233",
+  addressLocality: "Gilbert",
+  addressRegion: "AZ",
+  postalCode: "85233",
+  cityState: "Gilbert, AZ",
+  bookingUrl: "/contact-us",
+  bookingLabel: "Make Appointment",
+  hours: "<p>Mon - Fri: 8am to 5pm</p>",
+  openingHoursSpecification: [
+    { dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], opens: "08:00", closes: "17:00" },
+  ],
+  googleReviewsLink: "https://search.google.com/local/writereview?placeid=ChIJn5r-hhmpK4cRMaQvdj57vd4",
+  yelpReviewLink: "https://www.yelp.com/biz/arizona-veterinary-oncology-gilbert-2",
+  footerAbout: "Arizona Veterinary Oncology provides medical and radiation oncology for dogs and cats in Gilbert, AZ and across the Southwest.",
+  googleWidgetId: "ChIJn5r-hhmpK4cRMaQvdj57vd4", // Google reviews pill (footer code)
+  gtmId: "GTM-MDBV87QG",
+  url: "https://www.arizonaveterinaryoncology.com",
+  // Header logo = the live header image.
+  logoColor: "/images/site/imgpsh_fullsize_anim-4-.png",
+  logoWhite: "/images/site/imgpsh_fullsize_anim-4-.png",
 };

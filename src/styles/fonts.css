@@ -32,7 +32,5 @@
  *      those two import paths to the new package's equivalent files, or
  *      drop the preload if the new choice doesn't need it
  */
-@import "@fontsource/inter/400.css";
-@import "@fontsource/inter/500.css";
-@import "@fontsource/inter/600.css";
-@import "@fontsource/inter/700.css";
+/* Lato and Ubuntu load from Google Fonts in BaseLayout.astro, exactly as the live site loads them
+   (Google serves per-platform font builds, which self-hosted files can't reproduce). */

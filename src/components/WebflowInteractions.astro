@@ -1,0 +1,492 @@
+---
+// Behaviour for the markup ported from the live Webflow site
+// (www.arizonaveterinaryoncology.com), replacing webflow.js + its interactions (IX2)
+// and the homepage's own jQuery footer code. Everything hooks onto the live class
+// names; the IX2 data was decoded from the live page chunk with scripts/parse-ix2.py
+// (client-docs/live/ix2.json) and the preset timings measured on the live page:
+//   * scroll entrances (slideInBottom / slideInLeft / flipInTop / fadeIn)
+//   * header dropdowns (desktop hover IX a-19/a-20, sub-menu a-17/a-18, click below 992px)
+//   * mobile menu (w-nav, collapse "medium", 400ms)
+//   * sliders (w-slider "slide" and "cross") + the doctor-slider custom code
+//   * video lightbox, video arrow pulse (a-30) / hide on hover (a-29)
+//   * callbar locations modal (a-8 / a-9), gallery hover overlays (a-21 / a-22)
+//   * Webflow-native forms: until each is wired to a real endpoint a submit shows the
+//     form's own failure message instead of pretending.
+---
+
+<style is:global>
+  /* Webflow form states */
+  .w-form-done, .w-form-fail { display: none; }
+  form.is-hidden { display: none; }
+  .w-form.show-done .w-form-done, .w-form.show-fail .w-form-fail { display: block; }
+
+  /* IX2 entrances: hidden before the script runs them (webflow.js sets opacity:0 inline at load). */
+  .ix-js .slide-in, .ix-js .slide-in-2, .ix-js .slide-in-3, .ix-js .slide-in-4,
+  .ix-js .meet-slider-doctor-button:not(.active),
+  .ix-js [data-w-id="3fd4eb90-2fb2-0471-375b-7fb912625ce1"],
+  .ix-js [data-w-id="22d3590e-f42c-e639-adaf-ba77ae76293c"],
+  .ix-js [data-w-id="f5250627-e327-52a8-2cca-b83610eb1361"] { opacity: 0; }
+
+  /* a-30: the video arrow pulses (1 -> 1.2 over 200ms, back over 200ms, 500ms rest), looping while in view */
+  @keyframes avo-arrow-pulse { 0% { transform: scale(1); } 22% { transform: scale(1.2); } 44%, 100% { transform: scale(1); } }
+  .video-arrow.is-pulsing { animation: avo-arrow-pulse var(--motion-duration-ix-pulse) var(--ix-ease-default) infinite; }
+
+  /* video lightbox (same look as Webflow's) */
+  .lb { position: fixed; inset: 0; z-index: 2100; background: var(--lightbox-backdrop); display: flex; align-items: center; justify-content: center; animation: motion-fade-in var(--motion-duration-slow) var(--motion-ease) both; }
+  .lb[hidden] { display: none; }
+  .lb__img { max-width: 86vw; max-height: 86vh; width: auto; height: auto; display: block; }
+  /* webflow.js shows an embed at the item's own size (Vimeo: 940x529), shrunk only to fit the viewport */
+  .lb__embed { width: min(var(--lb-w), 86vw, calc(86vh * var(--lb-ratio))); aspect-ratio: var(--lb-ratio); }
+  .lb__embed iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .lb__btn { position: absolute; background: none; border: 0; color: var(--pure-white); cursor: pointer; opacity: 0.7; font-size: 40px; line-height: 1; padding: 0.5em; }
+  .lb__btn:hover { opacity: 1; }
+  .lb__close { top: 0; right: 0; font-size: 32px; }
+  .lb__prev { left: 0; top: 50%; transform: translateY(-50%); }
+  .lb__next { right: 0; top: 50%; transform: translateY(-50%); }
+  .lb__count { position: absolute; bottom: 1em; left: 0; right: 0; text-align: center; color: var(--pure-white); font-size: 14px; opacity: 0.7; }
+</style>
+
+<div class="lb" hidden data-lightbox-viewer role="dialog" aria-modal="true" aria-label="Media viewer">
+  <img class="lb__img" alt="" data-lb-img />
+  <div class="lb__embed" data-lb-embed hidden></div>
+  <button type="button" class="lb__btn lb__close" aria-label="Close" data-lb-close>&times;</button>
+  <button type="button" class="lb__btn lb__prev" aria-label="Previous image" data-lb-prev>&lsaquo;</button>
+  <button type="button" class="lb__btn lb__next" aria-label="Next image" data-lb-next>&rsaquo;</button>
+  <div class="lb__count" data-lb-count></div>
+</div>
+
+<script>
+  // every other interaction of the live site, played back from its IX2 data
+  import "../scripts/ix2";
+
+  const desktop = window.matchMedia("(min-width: 992px)");
+  const OUT_QUART = "cubic-bezier(0.165, 0.84, 0.44, 1)";
+  const FINAL = "translate3d(0px, 0px, 0px) scale3d(1, 1, 1) rotateX(0deg) rotateY(0deg) rotateZ(0deg) skew(0deg, 0deg)";
+
+  // ---------- scroll entrances (IX2 presets, 1000ms outQuart, trigger as soon as the element enters the view) ----------
+  type Preset = "slideInBottom" | "slideInLeft" | "flipInTop" | "fadeIn";
+  const FROM: Record<Preset, string | null> = {
+    slideInBottom: "translate3d(0px, 100px, 0px)",
+    slideInLeft: "translate3d(-100px, 0px, 0px)",
+    flipInTop: "translate3d(0px, 0px, 0px) rotateX(90deg)",
+    fadeIn: null,
+  };
+  const entrance = (el: HTMLElement, preset: Preset, delay: number) => {
+    el.style.opacity = "0";
+    const io = new IntersectionObserver((entries) => {
+      // an element that isn't rendered (display:none at this size) has an empty rect at the top of the page,
+      // which webflow.js counts as "in view": it runs at load
+      const hidden = entries.some((en) => !en.boundingClientRect.width && !en.boundingClientRect.height);
+      if (!hidden && !entries.some((en) => en.isIntersecting)) return;
+      io.disconnect();
+      window.setTimeout(() => {
+        const from = FROM[preset];
+        el.style.transition = "none";
+        if (from) el.style.transform = from;
+        void el.offsetWidth; // commit the start state
+        el.style.transition = `opacity 1000ms ${OUT_QUART}${from ? `, transform 1000ms ${OUT_QUART}` : ""}`;
+        el.style.opacity = "1";
+        if (from) {
+          el.style.transform = FINAL;
+          el.style.transformStyle = "preserve-3d";
+        }
+        window.setTimeout(() => (el.style.transition = ""), 1050);
+      }, delay);
+    });
+    io.observe(el);
+  };
+  const all = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)];
+  const byId = (id: string) => all(`[data-w-id="${id}"]`);
+  // class events e-3 / e-5 / e-7 / e-9: .slide-in(-2/-3/-4), delays 200 / 400 / 600 / 800ms
+  all(".slide-in").forEach((el) => entrance(el, "slideInBottom", 200));
+  all(".slide-in-2").forEach((el) => entrance(el, "slideInBottom", 400));
+  all(".slide-in-3").forEach((el) => entrance(el, "slideInBottom", 600));
+  all(".slide-in-4").forEach((el) => entrance(el, "slideInBottom", 800));
+  // element events (symbol ids, every page): e, e-29, e-391, e-405, e-751
+  byId("3fd4eb90-2fb2-0471-375b-7fb912625ce1").forEach((el) => entrance(el, "flipInTop", 0));
+  byId("22d3590e-f42c-e639-adaf-ba77ae76293e").forEach((el) => entrance(el, "slideInBottom", 200));
+  byId("22d3590e-f42c-e639-adaf-ba77ae76293c").forEach((el) => entrance(el, "flipInTop", 0));
+  byId("f5250627-e327-52a8-2cca-b83610eb1361").forEach((el) => entrance(el, "fadeIn", 200));
+  byId("a782ec1f-b489-1500-f588-3b99c4fd8f22").forEach((el) => entrance(el, "slideInLeft", 0));
+
+  // ---------- header dropdowns ----------
+  // webflow.js: data-hover="false" toggles .w--open on click (what shows the list below 992px).
+  // IX2 a-19 / a-20 (desktop only): hovering .nav-link.super-nav-link shows its .dropdown-list (inline display),
+  // which also wins over the click state there. a-17 / a-18 (all sizes): the same for .submenu-dropdown.
+  const setOpen = (dd: Element, open: boolean) => {
+    // like webflow.js: the open state is on the toggle and the list (not on the dropdown itself)
+    (dd as HTMLElement).dataset.open = String(open);
+    dd.querySelector(":scope > .w-dropdown-toggle")?.classList.toggle("w--open", open);
+    dd.querySelector(":scope > .w-dropdown-list")?.classList.toggle("w--open", open);
+    dd.querySelector(":scope > .w-dropdown-toggle")?.setAttribute("aria-expanded", String(open));
+  };
+  all(".w-dropdown-toggle").forEach((t) => {
+    t.setAttribute("role", "button");
+    t.setAttribute("tabindex", "0");
+    t.setAttribute("aria-expanded", "false");
+    const dd = t.closest<HTMLElement>(".w-dropdown");
+    if (!dd || dd.dataset.hover === "true") return;
+    const flip = () => {
+      const open = dd.dataset.open !== "true";
+      setOpen(dd, open);
+      if (open) dd.parentElement?.querySelectorAll(':scope > .w-dropdown[data-open="true"]').forEach((o) => o !== dd && setOpen(o, false));
+    };
+    t.addEventListener("click", flip);
+    t.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); }
+      if (e.key === "Escape") setOpen(dd, false);
+    });
+  });
+  document.addEventListener("click", (e) => {
+    all('.w-dropdown[data-open="true"]').forEach((dd) => { if (!dd.contains(e.target as Node)) setOpen(dd, false); });
+  });
+  // data-hover="true" (the Meet The Team sub-menu): webflow.js opens it on hover
+  all('.w-dropdown[data-hover="true"]').forEach((dd) => {
+    dd.addEventListener("mouseenter", () => setOpen(dd, true));
+    dd.addEventListener("mouseleave", () => setOpen(dd, false));
+  });
+  const hoverList = (trigger: HTMLElement, list: HTMLElement | null, active: () => boolean) => {
+    if (!list) return;
+    const paint = (show: boolean) => { if (active()) list.style.display = show ? "block" : "none"; };
+    const reset = () => (list.style.display = active() ? "none" : "");
+    reset();
+    trigger.addEventListener("mouseenter", () => paint(true));
+    trigger.addEventListener("mouseleave", () => paint(false));
+    desktop.addEventListener("change", reset);
+  };
+  all(".nav-link.super-nav-link").forEach((dd) => hoverList(dd, dd.querySelector(":scope > .dropdown-list"), () => desktop.matches));
+  all(".submenu-dropdown").forEach((dd) => hoverList(dd, dd.querySelector(":scope > .submenu-dropdown-list"), () => true));
+
+  // ---------- mobile menu (webflow.js w-nav, data-collapse="medium", data-animation="default", 400ms ease) ----------
+  const nav = document.querySelector<HTMLElement>(".navbar.w-nav");
+  const menu = nav?.querySelector<HTMLElement>(".w-nav-menu") ?? null;
+  const button = nav?.querySelector<HTMLElement>(".w-nav-button") ?? null;
+  const menuHome = menu?.parentElement;
+  const menuNext = menu?.nextSibling ?? null;
+  // webflow.js mounts the (empty, hidden) overlay at load and moves the menu into it while open
+  const navOverlay = document.createElement("div");
+  navOverlay.className = "w-nav-overlay";
+  navOverlay.setAttribute("data-wf-ignore", "");
+  navOverlay.id = "w-nav-overlay-0";
+  nav?.appendChild(navOverlay);
+  let overlay: HTMLElement | null = null;
+  // webflow.js marks the menu's links and dropdowns while the phone menu is open (webflow.css styles them)
+  const setMenuClasses = (open: boolean) => {
+    menu?.querySelectorAll(".w-nav-link").forEach((a) => a.classList.toggle("w--nav-link-open", open));
+    menu?.querySelectorAll(".w-dropdown").forEach((d) => d.classList.toggle("w--nav-dropdown-open", open));
+    menu?.querySelectorAll(".w-dropdown-toggle").forEach((d) => d.classList.toggle("w--nav-dropdown-toggle-open", open));
+    menu?.querySelectorAll(".w-dropdown-list").forEach((d) => d.classList.toggle("w--nav-dropdown-list-open", open));
+  };
+  const openMenu = () => {
+    if (!nav || !menu || !button) return;
+    const docHeight = document.documentElement.scrollHeight;
+    overlay = navOverlay;
+    overlay.appendChild(menu);
+    menu.setAttribute("data-nav-menu-open", "");
+    setMenuClasses(true);
+    overlay.style.display = "block";
+    const h = menu.offsetHeight;
+    // webflow.js: overlay height = document height - navbar height (jQuery .height(): the computed CSS height)
+    overlay.style.height = `${docHeight - parseFloat(getComputedStyle(nav).height)}px`;
+    menu.style.transition = "none";
+    menu.style.transform = `translateY(-${h}px)`;
+    void menu.getBoundingClientRect(); // commit the off-screen start position, then slide in
+    menu.style.transition = "transform 400ms ease";
+    menu.style.transform = "translateY(0px)";
+    button.classList.add("w--open");
+    button.setAttribute("aria-expanded", "true");
+  };
+  const closeMenu = (instant = false) => {
+    if (!menu || !button || !overlay) return;
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      menu.removeAttribute("data-nav-menu-open");
+      setMenuClasses(false);
+      menu.style.transform = "";
+      menu.style.transition = "";
+      menuHome?.insertBefore(menu, menuNext);
+      navOverlay.style.display = "";
+      navOverlay.style.height = "";
+      overlay = null;
+    };
+    button.classList.remove("w--open");
+    button.setAttribute("aria-expanded", "false");
+    if (instant) return done();
+    menu.style.transform = `translateY(-${menu.offsetHeight}px)`;
+    window.setTimeout(done, 420);
+  };
+  button?.setAttribute("role", "button");
+  button?.setAttribute("tabindex", "0");
+  button?.setAttribute("aria-expanded", "false");
+  button?.addEventListener("click", () => (overlay ? closeMenu() : openMenu()));
+  button?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); button.click(); }
+  });
+  desktop.addEventListener("change", () => closeMenu(true));
+
+  // ---------- sliders (webflow.js w-slider: "slide" and "cross", infinite, autoplay, dots) ----------
+  all(".w-slider").forEach((slider) => {
+    const mask = slider.querySelector<HTMLElement>(":scope > .w-slider-mask");
+    const slides = [...slider.querySelectorAll<HTMLElement>(":scope > .w-slider-mask > .w-slide")];
+    const dotsNav = slider.querySelector<HTMLElement>(":scope > .w-slider-nav");
+    if (!mask || !slides.length) return;
+    const cross = slider.dataset.animation === "cross";
+    const duration = Number(slider.dataset.duration ?? 500);
+    const delay = Number(slider.dataset.delay ?? 4000);
+    const autoplay = slider.dataset.autoplay === "true";
+    const spacing = slider.dataset.navSpacing ?? "3";
+    let index = 0;
+    let timer: number | undefined;
+    const width = () => slides[0].offsetWidth || mask.offsetWidth;
+    const offset = () => -index * width();
+    const live = document.createElement("div"); // webflow.js: the slider's screen-reader announcement region
+    live.className = "w-slider-aria-label";
+    live.setAttribute("aria-live", "off");
+    live.setAttribute("aria-atomic", "true");
+    live.setAttribute("data-wf-ignore", "");
+    mask.appendChild(live);
+    const dots = slides.map((_, i) => {
+      const dot = document.createElement("div");
+      dot.className = "w-slider-dot";
+      dot.setAttribute("role", "button");
+      dot.setAttribute("tabindex", "0");
+      dot.setAttribute("aria-label", `Show slide ${i + 1} of ${slides.length}`);
+      dot.style.marginLeft = dot.style.marginRight = `${spacing}px`;
+      dot.addEventListener("click", () => { go(i); restart(); });
+      dot.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(i); restart(); } });
+      dotsNav?.appendChild(dot);
+      return dot;
+    });
+    const paintStill = () => {
+      const x = `translateX(${offset()}px)`;
+      slides.forEach((s, n) => {
+        s.style.transition = "all";
+        s.style.transform = x;
+        s.style.opacity = "1";
+        s.style.zIndex = cross && n === index ? "1" : "";
+        s.style.visibility = cross && n !== index ? "hidden" : "";
+        if (n === index) s.removeAttribute("aria-hidden");
+        else s.setAttribute("aria-hidden", "true");
+      });
+    };
+    const go = (i: number, instant = false, step = 0) => {
+      const prev = index;
+      index = (i + slides.length) % slides.length;
+      dots.forEach((d, n) => d.classList.toggle("w-active", n === index));
+      if (instant || prev === index) return paintStill();
+      const forward = step > 0 || (step === 0 && index > prev);
+      if (cross) {
+        // the outgoing slide fades out where it is while the incoming one fades in on top
+        const inc = slides[index], out = slides[prev];
+        inc.style.transition = "none";
+        inc.style.transform = `translateX(${offset()}px)`;
+        inc.style.visibility = "";
+        inc.style.opacity = "0";
+        inc.style.zIndex = "1";
+        out.style.zIndex = "";
+        void inc.offsetWidth;
+        inc.style.transition = out.style.transition = `all, opacity ${duration}ms`;
+        inc.style.opacity = "1";
+        out.style.opacity = "0";
+        inc.removeAttribute("aria-hidden");
+        out.setAttribute("aria-hidden", "true");
+        window.setTimeout(() => { if (slides[index] === inc) paintStill(); }, duration);
+      } else {
+        // webflow.js (infinite): every move starts from the plain layout of the current slide; wrapping past
+        // the last (or first) slide shifts the slides on the far side by a full track so it keeps going the same way
+        const w = width(), N = slides.length;
+        const wrapFwd = forward && index < prev, wrapBack = !forward && index > prev;
+        slides.forEach((s) => { s.style.transition = "none"; s.style.transform = `translateX(${-prev * w}px)`; });
+        void mask.offsetWidth;
+        const target = wrapFwd ? index + N : wrapBack ? index - N : index;
+        slides.forEach((s, n) => {
+          const shift = wrapFwd && n < prev ? N * w : wrapBack && n > prev ? -N * w : 0;
+          if (shift) s.style.transform = `translateX(${-prev * w + shift}px)`;
+        });
+        void mask.offsetWidth;
+        slides.forEach((s) => (s.style.transition = `transform ${duration}ms ease`));
+        slides.forEach((s, n) => {
+          const shift = wrapFwd && n < prev ? N * w : wrapBack && n > prev ? -N * w : 0;
+          s.style.transform = `translateX(${-target * w + shift}px)`;
+          if (n === index) s.removeAttribute("aria-hidden");
+          else s.setAttribute("aria-hidden", "true");
+        });
+      }
+    };
+    const restart = () => {
+      window.clearTimeout(timer);
+      if (autoplay) timer = window.setTimeout(function tick() { go(index + 1, false, 1); timer = window.setTimeout(tick, delay + duration); }, delay);
+    };
+    const arrow = (sel: string, step: number) => {
+      const el = slider.querySelector<HTMLElement>(sel);
+      el?.setAttribute("role", "button");
+      el?.setAttribute("tabindex", "0");
+      el?.addEventListener("click", () => { go(index + step, false, step); restart(); });
+      el?.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(index + step, false, step); restart(); } });
+    };
+    arrow(":scope > .w-slider-arrow-left", -1);
+    arrow(":scope > .w-slider-arrow-right", 1);
+    let startX: number | null = null;
+    mask.addEventListener("pointerdown", (e) => (startX = e.clientX));
+    mask.addEventListener("pointerup", (e) => {
+      if (startX === null) return;
+      const dx = e.clientX - startX;
+      startX = null;
+      if (Math.abs(dx) > 40) { const st = dx < 0 ? 1 : -1; go(index + st, false, st); restart(); }
+    });
+    go(0, true);
+    restart();
+    window.addEventListener("resize", () => paintStill());
+  });
+
+  // ---------- doctor slider (the homepage's own footer code) ----------
+  // .meet-prev / .meet-next click the slider's arrows; hovering a doctor in .meet-slider-doctors-nav
+  // shows that doctor's slide; the doctor button of the active slide gets .active.
+  document.querySelector(".meet-prev")?.addEventListener("click", () => document.querySelector<HTMLElement>(".meet-left")?.click());
+  document.querySelector(".meet-next")?.addEventListener("click", () => document.querySelector<HTMLElement>(".meet-right")?.click());
+  all(".meet-slider-doctors-nav .w-dyn-item").forEach((doc, i) =>
+    doc.addEventListener("mouseover", () => document.querySelector<HTMLElement>(`.meet-slider-wrapper .w-slider-dot:nth-child(${i + 1})`)?.click())
+  );
+  all(".slide-action > .modal-wrapper.modal-bio").forEach((m, i) => m.classList.add(`modal-bio-${i + 1}`));
+  const docButtons = all(".meet-slider-doctor-button");
+  const meetDots = all(".meet-slider-nav-dots .w-slider-dot");
+  meetDots.forEach((dot) =>
+    new MutationObserver(() => {
+      if (!dot.classList.contains("w-active")) return;
+      const n = Number(dot.getAttribute("aria-label")?.match(/^(\D*)(\d+)/)?.[2]);
+      docButtons.forEach((b) => b.classList.remove("active"));
+      docButtons[n - 1]?.classList.add("active");
+    }).observe(dot, { attributes: true, attributeFilter: ["class"] })
+  );
+
+  // ---------- video arrow (a-30 pulse while in view; a-29 hides it once the video is hovered) ----------
+  all(".video-arrow").forEach((arrowEl) => {
+    new IntersectionObserver((entries) => entries.forEach((en) => arrowEl.classList.toggle("is-pulsing", en.isIntersecting))).observe(arrowEl);
+  });
+  all(".video-wrapper-2").forEach((w) => w.addEventListener("mouseenter", () => w.querySelectorAll<HTMLElement>(".video-arrow").forEach((a) => (a.style.display = "none"))));
+
+  // ---------- gallery hover overlays (a-21 / a-22) ----------
+  all(".gallery-effect").forEach((g) => {
+    const overlays = [...g.querySelectorAll<HTMLElement>(".gallery-overlay")];
+    overlays.forEach((o) => { o.style.display = "none"; o.style.opacity = "0"; });
+    g.addEventListener("mouseenter", () => overlays.forEach((o) => {
+      o.style.display = "flex";
+      void o.offsetWidth;
+      o.style.transition = "opacity 500ms";
+      o.style.opacity = "1";
+    }));
+    g.addEventListener("mouseleave", () => overlays.forEach((o) => {
+      o.style.transition = "opacity 500ms";
+      o.style.opacity = "0";
+      window.setTimeout(() => { if (o.style.opacity === "0") o.style.display = "none"; }, 500);
+    }));
+  });
+
+  // ---------- callbar "locations" modal (a-8 open sibling: flex + fade in 500ms; a-9 close: fade out, then hide) ----------
+  all(".open-modal-sibling").forEach((trigger) => {
+    const modals = [...(trigger.parentElement?.children ?? [])].filter((c) => c !== trigger && c.classList.contains("modal-wrapper")) as HTMLElement[];
+    modals.forEach((m) => { m.style.display = "none"; m.style.opacity = "0"; });
+    trigger.addEventListener("click", () => modals.forEach((m) => {
+      m.style.display = "flex";
+      void m.offsetWidth;
+      m.style.transition = "opacity 500ms";
+      m.style.opacity = "1";
+    }));
+  });
+  all(".modal-close-button").forEach((btn) => btn.addEventListener("click", () => all(".modal-wrapper").forEach((m) => {
+    m.style.transition = "opacity 500ms ease";
+    m.style.opacity = "0";
+    window.setTimeout(() => (m.style.display = "none"), 500);
+  })));
+
+  // ---------- homepage notice (a-31 closes .modal-wrapper-2; it is hidden by default, no interaction opens it) ----------
+  byId("b162ba88-649f-a6e3-f134-e5bc228cd11c").concat(byId("b162ba88-649f-a6e3-f134-e5bc228cd11f")).forEach((el) =>
+    el.addEventListener("click", (e) => { e.preventDefault(); all(".modal-wrapper-2").forEach((m) => (m.style.display = "none")); })
+  );
+
+  // ---------- lightbox (images, and webflow.js video items: the embed iframe) ----------
+  const viewer = document.querySelector<HTMLElement>("[data-lightbox-viewer]");
+  const lbImg = viewer?.querySelector<HTMLImageElement>("[data-lb-img]");
+  const lbEmbed = viewer?.querySelector<HTMLElement>("[data-lb-embed]");
+  const lbCount = viewer?.querySelector<HTMLElement>("[data-lb-count]");
+  let group: HTMLAnchorElement[] = [];
+  let lbIndex = 0;
+  let lastFocus: HTMLElement | null = null;
+  const showLb = (i: number) => {
+    if (!lbImg || !lbEmbed || !group.length) return;
+    lbIndex = (i + group.length) % group.length;
+    const a = group[lbIndex];
+    const embed = a.dataset.lightboxEmbed;
+    lbImg.hidden = !!embed;
+    lbEmbed.hidden = !embed;
+    if (embed) {
+      const [w, h] = (a.dataset.lightboxSize || "940x529").split("x").map(Number);
+      lbEmbed.style.setProperty("--lb-ratio", String(w / h));
+      lbEmbed.style.setProperty("--lb-w", `${w}px`);
+      const src = (embed.match(/src="([^"]+)"/)?.[1] || "").replace(/&amp;/g, "&");
+      const iframe = document.createElement("iframe");
+      iframe.src = src.startsWith("//") ? `https:${src}` : src;
+      iframe.allow = "autoplay; fullscreen";
+      iframe.allowFullscreen = true;
+      iframe.title = a.getAttribute("aria-label") || "Video";
+      lbEmbed.replaceChildren(iframe);
+    } else {
+      lbImg.src = a.getAttribute("href") || "";
+    }
+    if (lbCount) lbCount.textContent = group.length > 1 ? `${lbIndex + 1} / ${group.length}` : "";
+    viewer?.querySelectorAll<HTMLElement>("[data-lb-prev],[data-lb-next]").forEach((b) => (b.hidden = group.length < 2));
+  };
+  const closeLb = () => {
+    if (viewer) viewer.hidden = true;
+    lbEmbed?.replaceChildren();
+    document.body.classList.remove("has-open-modal");
+    lastFocus?.focus();
+  };
+  document.addEventListener("click", (e) => {
+    const a = (e.target as Element).closest?.<HTMLAnchorElement>("a[data-lightbox]");
+    if (!a || !viewer) return;
+    e.preventDefault();
+    const name = a.dataset.lightbox;
+    group = name && name !== "single" ? all(`a[data-lightbox="${CSS.escape(name)}"]`) as HTMLAnchorElement[] : [a];
+    lastFocus = a;
+    viewer.hidden = false;
+    document.body.classList.add("has-open-modal");
+    showLb(group.indexOf(a));
+    viewer.querySelector<HTMLElement>("[data-lb-close]")?.focus();
+  });
+  viewer?.addEventListener("click", (e) => {
+    const t = e.target as Element;
+    if (t.closest("[data-lb-prev]")) return showLb(lbIndex - 1);
+    if (t.closest("[data-lb-next]")) return showLb(lbIndex + 1);
+    if (t.closest("[data-lb-close]") || t === viewer) closeLb();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (viewer && !viewer.hidden) {
+      if (e.key === "Escape") closeLb();
+      if (e.key === "ArrowLeft") showLb(lbIndex - 1);
+      if (e.key === "ArrowRight") showLb(lbIndex + 1);
+    }
+  });
+  // Webflow lightboxes with no items do nothing on the live site
+  all("a.w-lightbox:not([data-lightbox])").forEach((a) => a.addEventListener("click", (e) => e.preventDefault()));
+
+  // ---------- Gravity Forms iframes (the live pages load the agency's resizer script next to each embed) ----------
+  if (document.querySelector("iframe.gfiframe")) {
+    const gf = document.createElement("script");
+    gf.src = "//onboarding.apexveterinarymarketing.com/wp-content/plugins/gravity-forms-iframe-develop/assets/scripts/gfembed.min.js";
+    document.body.appendChild(gf);
+  }
+
+  // ---------- Webflow-native forms (not connected yet) ----------
+  // webflow.js mounts an (invisible) Turnstile container as the last child of a protected form
+  document.querySelectorAll<HTMLFormElement>("form[data-turnstile-sitekey]").forEach((form) => form.appendChild(document.createElement("div")));
+  document.querySelectorAll<HTMLFormElement>(".w-form form").forEach((form) => {
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      form.closest(".w-form")?.classList.add("show-fail");
+      console.warn(`Form "${form.id}" is not connected to a form service yet (it posted to Webflow on the old site).`);
+    });
+  });
+</script>

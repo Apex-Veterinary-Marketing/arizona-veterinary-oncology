@@ -13,6 +13,8 @@ const doctors = defineCollection({
       secondaryImage: image().optional(),
       showOnHome: z.boolean().default(false),
       imageAltText: z.string().optional(),
+      titles: z.string().optional(), // credentials line under the name, e.g. "DVM, DACVIM" (Webflow: Titles)
+      order: z.number().optional(), // display order, ascending (Webflow: Order)
     }),
 });
 

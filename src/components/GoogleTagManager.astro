@@ -1,0 +1,29 @@
+---
+// Google Tag Manager — the same snippet the Webflow site had in its custom
+// code (head script + noscript iframe), driven by site.ts's gtmId.
+import { getSiteInfo } from "../lib/data/site";
+
+export interface Props {
+  part: "head" | "body";
+}
+const { part } = Astro.props;
+const { gtmId } = await getSiteInfo();
+---
+
+{gtmId && part === "head" && (
+  <script is:inline define:vars={{ gtmId }}>
+    (function (w, d, s, l, i) {
+      w[l] = w[l] || [];
+      w[l].push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+      var f = d.getElementsByTagName(s)[0],
+        j = d.createElement(s),
+        dl = l != "dataLayer" ? "&l=" + l : "";
+      j.async = true;
+      j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
+      f.parentNode.insertBefore(j, f);
+    })(window, document, "script", "dataLayer", gtmId);
+  </script>
+)}
+{gtmId && part === "body" && (
+  <div class="w-embed w-iframe"><noscript><iframe src={`https://www.googletagmanager.com/ns.html?id=${gtmId}`} height="0" width="0" style="display:none;visibility:hidden" title="Google Tag Manager"></iframe></noscript></div>
+)}

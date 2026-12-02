@@ -1,0 +1,53 @@
+/*
+ * SITE STYLES — Arizona Veterinary Oncology.
+ *
+ * The site is an exact replica of the client's Webflow build
+ * (www.arizonaveterinaryoncology.com). Its stylesheet is ported by
+ * scripts/port-webflow-css.mjs into webflow.css (generated; don't edit).
+ * This file holds what that stylesheet can't:
+ *   1. the site's own custom code (head <style>, page head <style>, footer <style>)
+ *   2. the effects the live site gets from Webflow interactions (IX2) and
+ *      webflow.js — inline styles set by script there, CSS/JS here.
+ * Breakpoints are Webflow's (991 / 767 / 479).
+ */
+
+/* ---------- 1. Webflow site custom code (head) ---------- */
+html {
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  font-smooth: always;
+}
+/* rich-text bullets: alternating paws */
+.page-rt ul { padding-left: 0.5em; list-style: none; list-style-image: url("/images/site/icon-check.svg"); }
+.page-rt ul li { position: relative; padding-left: 2em; list-style: none; vertical-align: top; margin-top: 0.5em; margin-bottom: 0.5em; }
+.page-rt ul li::before {
+  content: url("/images/site/paw2.svg");
+  position: absolute; top: -0.375em; bottom: auto; left: 0; right: auto; font-weight: bold; font-size: 2em; width: 0.6em;
+}
+.page-rt ul li:nth-child(odd)::before { content: url("/images/site/paw1.svg"); }
+
+/* Homepage custom code (head) */
+@media only screen and (max-width: 1200px) {
+  .home-sevices-section .featured-service-box-title { font-size: 14px; }
+}
+
+/* UserWay widget position (site footer custom code) */
+body .uwy.userway_p1 .userway_buttons_wrapper {
+  top: auto !important;
+  right: auto !important;
+  left: 4.5em !important;
+  bottom: 1.25em !important;
+}
+@media only screen and (min-width: 200px) and (max-width: 767px) {
+  body .uwy.userway_p1 .userway_buttons_wrapper {
+    top: auto !important;
+    right: -2em !important;
+    left: auto !important;
+    bottom: 18px !important;
+  }
+}
+
+/* ---------- 2. Interactions ---------- */
+/* Webflow dropdowns carry data-hover="false"; the Skeleton motion layer's [data-hover] utility must not apply to them. */
+.w-dropdown[data-hover] { transition: none; }
+.w-dropdown-toggle, .w-nav-button, .menu-button { cursor: pointer; }

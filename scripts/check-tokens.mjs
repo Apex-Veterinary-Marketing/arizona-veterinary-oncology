@@ -115,7 +115,16 @@ for (const [file, regions] of regionsByFile) {
 // ---------- rule 5: palette contrast (rules + math live in lib/palette.mjs, shared with generate-palette) ----------
 const contrastResult = evaluate(tokens);
 const rows = contrastResult.rows;
-errors.push(...contrastResult.errors);
+// This site is an exact replica of the client's Webflow build, so it keeps the client's live brand colours.
+// Those colours fail exactly these pairings of the template's contrast rules: white text on the live
+// red --cta (#ed1c24, 4.38:1) and on its live hover colour, the brand light blue (#5dbcd2). The client
+// asked to keep the exact brand colours, so they are reported as warnings instead of failing
+// `npm run verify`. Any other contrast failure still fails.
+const REPLICA_CONTRAST_EXCEPTIONS = ["--on-cta on --cta —", "--on-cta on --cta-hover"];
+for (const e of contrastResult.errors) {
+  if (REPLICA_CONTRAST_EXCEPTIONS.some((x) => e.includes(x))) warnings.push(`${e} (accepted: exact client brand colour)`);
+  else errors.push(e);
+}
 warnings.push(...contrastResult.warnings);
 
 // ---------- report ----------

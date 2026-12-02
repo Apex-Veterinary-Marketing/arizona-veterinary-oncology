@@ -1,0 +1,9 @@
+---
+// Exact replica of /all-services on www.arizonaveterinaryoncology.com: the live page's own markup
+// (src/ported/all-services.html, made by scripts/make-static-pages.py). Styles: webflow.css + site.css.
+import PortedPage from "../components/PortedPage.astro";
+import html from "../ported/all-services.html?raw";
+---
+
+<PortedPage html={html} title={'Veterinary Specialist Services In Gilbert, AZ'} description={'Explore expert veterinary oncology services in Arizona, including diagnostics, chemotherapy, surgery, and compassionate cancer care for your pet.'} wfPage="5fa4451249546cb63ff15b46">
+</PortedPage>

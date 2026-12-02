@@ -1,0 +1,9 @@
+/* Page-specific overrides for the ported inner pages (added as each page is rebuilt). */
+
+/* Meet The Team / Locations Gilbert: the staff carousel's arrows (the live pages' own head <style>, for slick) */
+.slick-arrow { background: transparent; position: absolute; top: 50%; z-index: 5; color: transparent; }
+.slick-arrow:focus { outline: 0; }
+.slick-arrow::before { content: "→"; font-size: 2.5em; position: absolute; background: transparent; color: var(--main-blue); }
+.slick-arrow.slick-prev { left: -2.5em; }
+.slick-arrow.slick-next { right: -2em; }
+.slick-arrow.slick-prev::before { transform: rotate(180deg); }

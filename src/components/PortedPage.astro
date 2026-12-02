@@ -1,0 +1,36 @@
+---
+// A page whose body is the live Webflow page's own markup, ported by
+// scripts/port-home.py into src/ported/<name>.html (class names, grid-cell ids
+// and copy kept; assets local). Styles: webflow.css (generated) + site.css /
+// pages.css; behaviour: WebflowInteractions.astro (keyed off wfPage, the live
+// page's Webflow page id, for page-scoped interactions).
+//
+// Every tel: link dials the call-tracking number (site.ts), like the rest of the site.
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { getSiteInfo } from "../lib/data/site";
+import { withTrackingPhone } from "../lib/utils/phone";
+
+interface Props {
+  html: string;
+  title: string;
+  description?: string;
+  /** The live page id (html[data-wf-page]). */
+  wfPage?: string;
+  /** The live page has no header/footer (404, empty CMS template pages). */
+  bare?: boolean;
+  noFooter?: boolean;
+  noindex?: boolean;
+  bodyClass?: string;
+  breadcrumb?: string | false;
+  webPage?: Record<string, any>;
+  ogImage?: string;
+}
+const { html, title, description, wfPage, bare, noFooter, noindex, breadcrumb, webPage, bodyClass, ogImage } = Astro.props;
+const site = await getSiteInfo();
+---
+
+<BaseLayout title={title} titleTemplate="full" description={description} wfPage={wfPage} bare={bare} noFooter={noFooter} noindex={noindex} bodyClass={bodyClass} breadcrumb={breadcrumb} webPage={webPage} ogImage={ogImage}>
+  <slot name="head" slot="head" />
+  <Fragment set:html={withTrackingPhone(html, site)} />
+  <slot name="end" slot="end" />
+</BaseLayout>
