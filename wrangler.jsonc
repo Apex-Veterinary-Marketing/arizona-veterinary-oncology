@@ -9,6 +9,8 @@
 {
   "name": "arizona-veterinary-oncology",
   "compatibility_date": "2026-09-24",
+  // Required by `wrangler preview` (branch builds, e.g. staging).
+  "previews": {},
   "assets": {
     "directory": "./dist",
     "html_handling": "auto-trailing-slash",
